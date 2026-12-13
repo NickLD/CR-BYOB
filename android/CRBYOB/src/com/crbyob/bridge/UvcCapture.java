@@ -27,6 +27,8 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
          * Raptor marks each IR frame's light type with it [I] (ScannerModel.irLightTypes).
          */
         public int meta = -1;
+        /** The SCR field's second byte, -1 without SCR (the Sermoon S1's light type code, with meta its camera). */
+        public int meta2 = -1;
         final byte[] firstHdr = new byte[HDR_KEEP], lastHdr = new byte[HDR_KEEP];
         int firstHdrLen, lastHdrLen;
         Frame(int cap) { data = new byte[cap]; }
@@ -49,8 +51,13 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
 
     /** First byte of a payload header's SCR field (after PTS when present), or -1 if it has no SCR. */
     static int tagByte(byte[] h, int n) {
+        return scrByte(h, n, 0);
+    }
+
+    /** Byte i (0..5) of a payload header's SCR field, or -1 if it has no SCR. */
+    static int scrByte(byte[] h, int n, int i) {
         if (n < 2) return -1;
-        int info = h[1] & 0xFF, hl = Math.min(h[0] & 0xFF, n), at = 2 + ((info & 0x04) != 0 ? 4 : 0);
+        int info = h[1] & 0xFF, hl = Math.min(h[0] & 0xFF, n), at = 2 + ((info & 0x04) != 0 ? 4 : 0) + i;
         return (info & 0x08) != 0 && hl > at ? h[at] & 0xFF : -1;
     }
 
@@ -211,7 +218,8 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
             BLog.log("uvc_stats", "stream", tag, "frames", frames, "fps", Math.round(frames / dt * 10) / 10.0,
                     "mbps", Math.round(bytes * 8 / dt / 1e5) / 10.0, "urbs", urbs, "drop_err", dropErr,
                     "drop_size", dropSize, "drop_queue", dropQueue, "drop_sync", dropSync, "bad_hdr", badHdr,
-                    "queue_fail", queueFail, "tag", histogram(tagCounts), "vendor", histogram(vendorCounts));
+                    "queue_fail", queueFail, "tag", histogram(tagCounts), "tag2", histogram(tag2Counts),
+                    "vendor", histogram(vendorCounts));
         }
     }
 
@@ -237,6 +245,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
                         b.get(cur.firstHdr, 0, k);
                         cur.firstHdrLen = k;
                         cur.meta = tagByte(cur.firstHdr, k);
+                        cur.meta2 = scrByte(cur.firstHdr, k, 1);
                         b.position(0);
                     }
                     b.get(cur.lastHdr, 0, k);
@@ -303,7 +312,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
         if (f == null) f = new Frame(frameCap);
         f.len = 0;
         f.err = false;
-        f.meta = -1;
+        f.meta = f.meta2 = -1;
         f.firstHdrLen = f.lastHdrLen = 0;
         f.tsUs = System.nanoTime() / 1000;
         return f;
@@ -336,7 +345,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
 
     // per uvc_stats window: tag bytes (SCR byte 0) and bytes after the SCR, of each frame's first payload header
     // (index 256 = none)
-    private final int[] tagCounts = new int[257], vendorCounts = new int[257];
+    private final int[] tagCounts = new int[257], tag2Counts = new int[257], vendorCounts = new int[257];
     private int hdrLogged;
 
     /**
@@ -346,6 +355,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
     private void noteHeaders(Frame f) {
         int tag = f.meta, vend = vendorByte(f.firstHdr, f.firstHdrLen);
         tagCounts[tag < 0 ? 256 : tag]++;
+        tag2Counts[f.meta2 < 0 ? 256 : f.meta2]++;
         vendorCounts[vend < 0 ? 256 : vend]++;
         if (hdrLogged < 6) {
             hdrLogged++;
