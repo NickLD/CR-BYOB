@@ -435,13 +435,16 @@ final class RtspServer {
             }
             int pt = 96 + stype;
             boolean isIr = Bridge.isIr(stype);
-            Semaphore lock = bridge.nodeLock(role.nodeKey());
+            // both IR cameras on one stream (Sermoon S1): each role locks for itself and they share the capture
+            final Integer camTag = isIr ? model.irCameraTag.get(role.name) : null;
+            final int lockKey = camTag != null ? role.nodeKey() + (stype << 16) : role.nodeKey();
+            Semaphore lock = bridge.nodeLock(lockKey);
             try {
                 if (!lock.tryAcquire(300, TimeUnit.MILLISECONDS)) {
                     // Node busy. A holder from the same PC on the same port is a stale session the PC has
                     // already replaced; a holder that has not finished a write in 2 s is stuck on a dead
                     // peer. Kick either and take the node; refuse only a live holder from another peer.
-                    Session h = bridge.nodeHolders.get(role.nodeKey());
+                    Session h = bridge.nodeHolders.get(lockKey);
                     String why = null;
                     long idle = h == null ? 0 : System.currentTimeMillis() - h.guard.lastWriteDoneMs;
                     if (h != null && h != this) {
@@ -464,7 +467,7 @@ final class RtspServer {
             } catch (InterruptedException e) {
                 return;
             }
-            bridge.nodeHolders.put(role.nodeKey(), this);
+            bridge.nodeHolders.put(lockKey, this);
             guard.lastWriteDoneMs = System.currentTimeMillis();     // grace for camera start-up
             FrameSource cap = null;
             try {
@@ -475,6 +478,11 @@ final class RtspServer {
                 if (o == null) {
                     if (!bridge.testPattern) throw new java.io.IOException("scanner not attached");
                     cap = new TestPattern(p);
+                } else if (camTag != null) {
+                    int queued = bridge.streamMap().optInt("capture_queue", 0);
+                    final UsbDesc.Profile up = p;
+                    cap = SharedIrCapture.open(bridge.sharedIr, role.nodeKey(), camTag, p,
+                            queued > 0 ? queued : UvcCapture.queueDepth(p.fps), () -> new UvcCapture(o, vs, up, 0));
                 } else {
                     // stream_map.json "capture_queue": frames of slack per stream (default UvcCapture.queueDepth)
                     cap = new UvcCapture(o, vs, p, bridge.streamMap().optInt("capture_queue", 0));
@@ -503,12 +511,12 @@ final class RtspServer {
 
                 byte[] hdr = new byte[34];
                 int hdrLen = isIr ? 34 : 26;
-                // Raptor: each IR frame's light type (laser lines vs infrared) goes to the PC in the header, and
-                // frames of another type than the PC asked for (props 0xC5/0xC6) are left out, as cameraServer does
+                // Raptor and Sermoon S1: each IR frame's light type goes to the PC in the header, and frames of
+                // another type than the PC asked for (props 0xC5/0xC6) are left out, as cameraServer does
                 boolean lightTagged = isIr && !model.irLightTypes.isEmpty();
                 int lightSide = stype == 7 ? 1 : 0;              // IR_RIGHT: 0xC6, IR / IR_LEFT: 0xC5
-                long[] lightCount = new long[6];                 // types 0..4, then untagged
-                long lightFiltered = 0;
+                long[] lightCount = new long[9];                 // types 0..7, then untagged
+                long lightFiltered = 0, lightUnknown = 0;
                 byte[] pkt = new byte[4 + 12 + RTP_CHUNK];
                 long n = 0, sent = 0, t0 = System.nanoTime();
                 double idle = 0;
@@ -547,8 +555,14 @@ final class RtspServer {
                     }
                     int light = 0;
                     if (lightTagged) {
-                        Integer t = f.meta >= 0 ? model.irLightTypes.get(f.meta) : null;
-                        lightCount[t == null ? 5 : Math.max(0, Math.min(4, t))]++;
+                        int code = camTag != null ? f.meta2 : f.meta;   // S1: SCR byte 1 (byte 0 is the camera)
+                        Integer t = code >= 0 ? model.irLightTypes.get(code) : null;
+                        lightCount[t == null ? 8 : Math.max(0, Math.min(7, t))]++;
+                        if (t == null && camTag != null) {               // the SDK drops S1 frames of unknown type
+                            cap.release(f);
+                            lightUnknown++;
+                            continue;
+                        }
                         if (t != null) light = t;
                         int want = bridge.irLightRequest(lightSide);
                         if (t != null && !Bridge.allLightTypes(want) && t != want) {
@@ -633,7 +647,10 @@ final class RtspServer {
                                 "write_max_ms", wrMaxNs / 1_000_000, "gap_max_ms", gapMaxNs / 1_000_000,
                                 "light_types", lightTagged ? java.util.Arrays.toString(lightCount) : null,
                                 "light_filtered", lightTagged ? (Object) lightFiltered : null,
-                                "light_wanted", lightTagged ? (Object) bridge.irLightRequest(lightSide) : null);
+                                "light_wanted", lightTagged ? (Object) bridge.irLightRequest(lightSide) : null,
+                                "light_unknown", camTag != null ? (Object) lightUnknown : null,
+                                "other_camera", cap instanceof SharedIrCapture.Cam
+                                        ? (Object) ((SharedIrCapture.Cam) cap).otherFrames() : null);
                         wrNs = wrMaxNs = gapMaxNs = 0;
                         winT0 = System.nanoTime();
                         statusText = "[" + stype + " " + prof.trim() + " " + Math.round(n / dt * 10) / 10.0 + "fps]";
@@ -649,7 +666,7 @@ final class RtspServer {
                     SessionStats.cur.uvcErrors.addAndGet(cap.uvcErrors());
                     cap.close();
                 }
-                bridge.nodeHolders.remove(role.nodeKey(), this);
+                bridge.nodeHolders.remove(lockKey, this);
                 lock.release();
                 statusText = "";
                 BLog.log("stream_stop", "port", port);

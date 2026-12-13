@@ -50,10 +50,16 @@ final class ScannerModel {
     final int rlePadTo;
     final List<int[]> irPreStreamProps = new ArrayList<>();
     /**
-     * IR frame light type by the vendor byte of the frame's UVC payload header (the Raptor's laser lines vs
-     * infrared), sent to the PC with each IR frame. Empty: the scanner doesn't tag its frames.
+     * IR frame light type by a byte of the frame's UVC payload header SCR field, sent to the PC with each IR frame:
+     * byte 0 for the Raptor (laser lines vs infrared), byte 1 when irCameraTag is set (the Sermoon S1). Empty: the
+     * scanner doesn't tag its frames.
      */
     final Map<Integer, Integer> irLightTypes = new LinkedHashMap<>();
+    /**
+     * IR role -> the SCR byte 0 its frames carry, for scanners that send both IR cameras on one VideoStreaming
+     * interface (the Sermoon S1: ir_l 0xA2, ir_r 0xA3). Those roles share one capture (SharedIrCapture).
+     */
+    final Map<String, Integer> irCameraTag = new LinkedHashMap<>();
     final int irJpegQuality;
     final int bridgeFps;      // Creality Scan's own IR fps behind a bridge ("Stock") at any size, 0 = by size or unknown
     /** bridge_fps given per IR size ("1280x800" -> fps): scanners whose scan modes use different sizes and rates. */
@@ -254,6 +260,11 @@ final class ScannerModel {
         if (lt != null) for (Iterator<String> it = lt.keys(); it.hasNext(); ) {
             String k = it.next();
             irLightTypes.put(Integer.decode(k.trim()) & 0xFF, lt.getInt(k));
+        }
+        JSONObject ct = m.optJSONObject("ir_camera_tag");
+        if (ct != null) for (Iterator<String> it = ct.keys(); it.hasNext(); ) {
+            String k = it.next();
+            irCameraTag.put(k, Integer.decode(ct.getString(k).trim()) & 0xFF);
         }
         this.irJpegQuality = m.optInt("ir_jpeg_quality", 98);
         JSONObject bf = m.optJSONObject("bridge_fps");

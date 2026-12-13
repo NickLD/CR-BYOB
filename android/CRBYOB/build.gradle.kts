@@ -87,6 +87,8 @@ val appVersion = gitVersion()
 android {
     namespace = "com.crbyob.bridge"
     compileSdk = 36
+    // android.util stubs (BLog -> Log.i) return defaults in JVM unit tests instead of throwing
+    testOptions.unitTests.isReturnDefaultValues = true
 
     defaultConfig {
         applicationId = "com.crbyob.bridge"

@@ -10,6 +10,14 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.17] - 2026-12-13
+
+### Changed
+- Sermoon S1 (preliminary, not yet tested on a real scanner): the S1 sends both of its IR cameras on one stream.
+  The bridge now splits them into left and right streams and marks each frame's light type, as Creality's Scan
+  Bridge does. This aims to fix the blank camera view in Creality Scan and lets the parallel and cross light
+  modes ask for both cameras. If your S1 still doesn't scan, please send a device report with your logs.
+
 ## [0.2.16] - 2026-12-12
 
 ### Fixed

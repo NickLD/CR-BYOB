@@ -88,6 +88,8 @@ public final class Bridge {
     private final Map<Integer, Semaphore> nodeLocks = new ConcurrentHashMap<>();
     /** The RTSP session streaming from each VC node (for takeover of stale holders). */
     final Map<Integer, RtspServer.Session> nodeHolders = new ConcurrentHashMap<>();
+    /** Node key -> the capture both IR cameras share on scanners that send them on one stream (irCameraTag). */
+    final Map<Integer, SharedIrCapture> sharedIr = new HashMap<>();
     private final Random rnd = new Random();
 
     Gvcp gvcp;
