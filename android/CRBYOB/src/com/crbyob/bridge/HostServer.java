@@ -180,7 +180,7 @@ public final class HostServer {
                 note[0] = "raw-finish";
                 return Hp.reply(op, reqId);
             }
-            if (b.isLineScan(op, prop)) {            // Raptor IR frame light type (0xC5/0xC6)
+            if (b.isLineScan(op, prop)) {            // IR frame light type (0xC5/0xC6)
                 note[0] = "line-scan";
                 return b.lineScan(op, reqId, prop, payload, frame);
             }

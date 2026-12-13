@@ -703,7 +703,8 @@ public final class Bridge {
      * infrared) the PC wants from IR_LEFT/IR_RIGHT; 0xFFFF = all. cameraServer answers them through
      * ob::Device::setPioneerIRFrameLightType, which only filters frames on the bridge in the scanner's normal work
      * modes and writes the prop to the scanner in its line-laser ones [O SDK]. Creality Scan sets 0xFFFF at preview
-     * start and stops the preview if this fails; the scanner itself refuses it there (issue #15).
+     * start and stops the preview if this fails; the scanner itself refuses it there (issue #15, and the Sermoon S1
+     * in issue #54), so the bridge answers these for every model.
      */
     static final int PROP_LINE_SCAN_LEFT = 0xC5, PROP_LINE_SCAN_RIGHT = 0xC6, LIGHT_ALL = 0xFFFF;
     private final int[] lightRequest = {LIGHT_ALL, LIGHT_ALL};
@@ -720,9 +721,9 @@ public final class Bridge {
         return ((v + 1) & 0xFFFEFFFF) == 0;
     }
 
-    /** A get or set of 0xC5/0xC6 on a scanner whose IR frames carry a light type (the Raptor). */
+    /** A get or set of 0xC5/0xC6. Only scanners whose IR frames carry a light type (the Raptor) get them filtered. */
     boolean isLineScan(int op, long prop) {
-        return (prop == PROP_LINE_SCAN_LEFT || prop == PROP_LINE_SCAN_RIGHT) && !model.irLightTypes.isEmpty()
+        return (prop == PROP_LINE_SCAN_LEFT || prop == PROP_LINE_SCAN_RIGHT)
                 && (op == Hp.OP_GET_PROPERTY || op == Hp.OP_SET_PROPERTY);
     }
 
