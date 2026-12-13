@@ -85,10 +85,13 @@ final class CameraControls {
         Otter o = bridge.otter;
         UsbDesc.Vc vc = null;
         if (o != null) {
-            vc = o.desc.vcs.get(roleVc(ctl.role));
-            if (vc == null) {   // FALLBACK depth <-> ir
-                String fb = ctl.role.equals("depth") ? "ir" : ctl.role.equals("ir") ? "depth" : null;
-                if (fb != null) vc = o.desc.vcs.get(roleVc(fb));
+            // depth and IR controls fall back to the other IR roles: the Sermoon S1 has only ir_l/ir_r (issue #57),
+            // and Creality Scan stops its laser auto-exposure when the IR exposure props fail
+            String[] order = ctl.role.equals("ir") ? new String[]{"ir", "ir_l", "ir_r", "depth"}
+                    : ctl.role.equals("depth") ? new String[]{"depth", "ir", "ir_l", "ir_r"} : new String[]{ctl.role};
+            for (String r : order) {
+                vc = o.desc.vcs.get(roleVc(r));
+                if (vc != null) break;
             }
         }
         if (vc == null) return Hp.error(op, reqId, 2);

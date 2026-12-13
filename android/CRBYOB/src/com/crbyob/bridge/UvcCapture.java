@@ -332,6 +332,11 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
             return;
         }
         frames++;
+        ScannerModel m = o.model;
+        if (m != null && m.ptsTimestamps) {
+            long pts = PtsClock.ptsOf(f.firstHdr, f.firstHdrLen);
+            if (pts >= 0) f.tsUs = o.ptsClock.toUs(pts, f.tsUs);
+        }
         noteHeaders(f);
         synchronized (q) {
             while (filled.size() >= maxQueued) {
