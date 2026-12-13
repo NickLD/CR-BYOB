@@ -10,6 +10,13 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.16] - 2026-12-12
+
+### Fixed
+- Sermoon S1: Creality Scan no longer gives up with a preview fault as soon as you start a scan. The bridge now
+  answers the IR light setting Creality Scan sends at preview start itself, as Creality's Scan Bridge does,
+  instead of passing it to the scanner, which refused it.
+
 ## [0.2.15] - 2026-11-26
 
 ### Fixed
