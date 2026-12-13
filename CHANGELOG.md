@@ -10,6 +10,14 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.18] - 2026-12-13
+
+### Fixed
+- Sermoon S1 (preliminary): Creality Scan can now set the IR exposure and gain. It couldn't before, which stopped
+  its laser auto-exposure, a likely reason laser scans showed no lines.
+- Sermoon S1 (preliminary): frames now carry the scanner's own timestamps, so Creality Scan matches the color image
+  with its IR pair in IR mode.
+
 ## [0.2.17] - 2026-12-13
 
 ### Changed

@@ -75,6 +75,8 @@ public final class Otter {
     public volatile String fwVersion, versionSn, versionName;
     /** The scanner's scanners.json entry (set by Bridge.applyModel): extra relay opcodes, HID interface. */
     volatile ScannerModel model;
+    /** Scanner-clock frame times for models with pts_timestamps (UvcCapture). */
+    final PtsClock ptsClock = new PtsClock();
 
     private Otter(UsbDevice dev, UsbDeviceConnection conn, UsbDesc desc, File filesDir) {
         this.dev = dev;

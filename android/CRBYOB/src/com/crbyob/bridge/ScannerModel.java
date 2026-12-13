@@ -61,6 +61,8 @@ final class ScannerModel {
      */
     final Map<String, Integer> irCameraTag = new LinkedHashMap<>();
     final int irJpegQuality;
+    /** Frame times from the scanner's UVC PTS (PtsClock) instead of phone arrival time. */
+    final boolean ptsTimestamps;
     final int bridgeFps;      // Creality Scan's own IR fps behind a bridge ("Stock") at any size, 0 = by size or unknown
     /** bridge_fps given per IR size ("1280x800" -> fps): scanners whose scan modes use different sizes and rates. */
     final Map<String, Integer> bridgeFpsBySize = new LinkedHashMap<>();
@@ -267,6 +269,7 @@ final class ScannerModel {
             irCameraTag.put(k, Integer.decode(ct.getString(k).trim()) & 0xFF);
         }
         this.irJpegQuality = m.optInt("ir_jpeg_quality", 98);
+        this.ptsTimestamps = m.optBoolean("pts_timestamps", false);
         JSONObject bf = m.optJSONObject("bridge_fps");
         this.bridgeFps = bf != null ? 0 : m.optInt("bridge_fps", 0);
         sizeMap(bf, bridgeFpsBySize);
