@@ -438,6 +438,9 @@ final class RtspServer {
             // both IR cameras on one stream (Sermoon S1): each role locks for itself and they share the capture
             final Integer camTag = isIr ? model.irCameraTag.get(role.name) : null;
             final int lockKey = camTag != null ? role.nodeKey() + (stype << 16) : role.nodeKey();
+            final boolean y8 = "GREY".equals(p.fourcc);
+            final boolean irMirror = isIr && y8 && model.irMirror.contains(role.name);
+            final boolean irRotate = isIr && y8 && model.irRotate180.contains(role.name);
             Semaphore lock = bridge.nodeLock(lockKey);
             try {
                 if (!lock.tryAcquire(300, TimeUnit.MILLISECONDS)) {
@@ -495,7 +498,7 @@ final class RtspServer {
                 // paired IR decimation (IrGate): on for raw, RLE and the Raptor's MJPG (its speckle depth needs
                 // left/right pairs); off only in the ir_jpeg_over_y8 test mode
                 boolean gate = isIr && (!irJpeg || synth != null);
-                BLog.log("stream_start", "port", port, "node", "VS" + vs.iface, "type", stype, "profile", prof, "mirror", false,
+                BLog.log("stream_start", "port", port, "node", "VS" + vs.iface, "type", stype, "profile", prof, "mirror", irMirror, "rotate_180", irRotate,
                         "ir_jpeg", irJpeg, "quality", irJpeg ? (Object) jpegQuality : null, "synth", synth,
                         "rle_threshold", rle != null ? (Object) rle.threshold : null);
                 if (rle != null) prof = prof + "->RLE";
@@ -571,6 +574,9 @@ final class RtspServer {
                             continue;
                         }
                     }
+                    if ((irMirror || irRotate) && f.len >= p.width * p.height)   // the official bridge's SDK turns S1 IR frames
+                        IrOrient.apply(f.data, p.width, p.height, irMirror,
+                                irRotate && !model.irNoRotateModes.contains(bridge.workMode));
                     byte[] data = f.data;
                     int dlen = f.len;
                     long tsUs = f.tsUs;

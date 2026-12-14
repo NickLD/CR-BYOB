@@ -770,6 +770,8 @@ public final class Bridge {
      * UVC modes x 0xFC3, re-read after each work mode switch [O SDK]. Only logged here for now (issue #15).
      */
     static final int PROP_EFFECTIVE_PROFILES = 0xFC3;
+    /** The last work mode name the scanner accepted (0x413), or null. */
+    volatile String workMode;
 
     /** The work mode name in a 0x413 op-28 payload, or null. */
     static String workModeName(byte[] payload) {
@@ -786,7 +788,8 @@ public final class Bridge {
             lightRequest[0] = LIGHT_ALL;
             lightRequest[1] = LIGHT_ALL;
         }
-        BLog.log("work_mode_set", "name", workModeName(payload));
+        workMode = workModeName(payload);
+        BLog.log("work_mode_set", "name", workMode);
         logEffectiveProfiles("work_mode");
     }
 

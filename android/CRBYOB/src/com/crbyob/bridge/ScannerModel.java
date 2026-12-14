@@ -60,6 +60,11 @@ final class ScannerModel {
      * interface (the Sermoon S1: ir_l 0xA2, ir_r 0xA3). Those roles share one capture (SharedIrCapture).
      */
     final Map<String, Integer> irCameraTag = new LinkedHashMap<>();
+    /**
+     * IR roles whose Y8 frames the bridge mirrors / rotates 180 degrees before encoding, as the official bridge's
+     * SDK does (IrOrient); no rotation while the work mode is one of irNoRotateModes.
+     */
+    final List<String> irMirror, irRotate180, irNoRotateModes;
     final int irJpegQuality;
     /** Frame times from the scanner's UVC PTS (PtsClock) instead of phone arrival time. */
     final boolean ptsTimestamps;
@@ -268,6 +273,10 @@ final class ScannerModel {
             String k = it.next();
             irCameraTag.put(k, Integer.decode(ct.getString(k).trim()) & 0xFF);
         }
+        JSONObject io = m.optJSONObject("ir_orientation");
+        this.irMirror = strings(io != null ? io.optJSONArray("mirror") : null);
+        this.irRotate180 = strings(io != null ? io.optJSONArray("rotate_180") : null);
+        this.irNoRotateModes = strings(io != null ? io.optJSONArray("no_rotate_modes") : null);
         this.irJpegQuality = m.optInt("ir_jpeg_quality", 98);
         this.ptsTimestamps = m.optBoolean("pts_timestamps", false);
         JSONObject bf = m.optJSONObject("bridge_fps");
