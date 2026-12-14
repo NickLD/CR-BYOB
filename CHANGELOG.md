@@ -10,6 +10,13 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.19] - 2026-12-14
+
+### Fixed
+- Sermoon S1 (preliminary): the bridge now turns the S1's IR images the way Creality's Scan Bridge does (left
+  camera upside down, right camera mirrored). Creality Scan expects them that way over a network. Without it, it
+  showed markers but no laser lines or depth, and said "too close" in every mode.
+
 ## [0.2.18] - 2026-12-13
 
 ### Fixed
