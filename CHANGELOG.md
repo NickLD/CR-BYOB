@@ -10,6 +10,13 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.20] - 2026-12-15
+
+### Fixed
+- Sermoon S1 (preliminary): the IR images are no longer mirrored, only the left one is turned upside down.
+  Creality Scan's own log showed it wants them unmirrored. With both mirrored it said "too close" and asked for
+  a recalibration.
+
 ## [0.2.19] - 2026-12-14
 
 ### Fixed
