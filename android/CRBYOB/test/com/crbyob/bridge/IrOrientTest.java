@@ -50,7 +50,7 @@ public class IrOrientTest {
         JSONObject doc = new JSONObject(new String(Files.readAllBytes(new File("../../models/scanners.json").toPath()),
                 StandardCharsets.UTF_8));
         ScannerModel s1 = ScannerModel.forPid(doc, 0x0C06);
-        assertEquals(Arrays.asList("ir_l", "ir_r"), s1.irMirror);
+        assertTrue(s1.irMirror.isEmpty());                      // Creality Scan sets both mirrors off
         assertEquals(Arrays.asList("ir_l"), s1.irRotate180);
         assertTrue(s1.irNoRotateModes.contains("Speckle Large Range Scan"));
         assertEquals(1, s1.irPreStreamProps.size());           // 0x12 = 0: the scanner keeps its own default
