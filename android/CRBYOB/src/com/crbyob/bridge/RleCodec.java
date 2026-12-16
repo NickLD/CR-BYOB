@@ -85,4 +85,39 @@ final class RleCodec implements IrEncoder {
         bytes += p;
         return p;
     }
+
+    /** What encode() would return (without padding) at each threshold. Diagnostics only (rle_probe). */
+    static int[] sizesAt(byte[] y, int w, int h, int[] thresholds) {
+        int bw = w / 8, bh = h / 8;
+        int[] var = new int[bw * bh];
+        for (int by = 0; by < bh; by++) {
+            for (int bx = 0; bx < bw; bx++) {
+                int base = by * 8 * w + bx * 8, s = 0, q = 0;
+                for (int r = 0; r < 8; r++) {
+                    int o = base + r * w;
+                    for (int c = 0; c < 8; c++) {
+                        int v = y[o + c] & 0xFF;
+                        s += v;
+                        q += v * v;
+                    }
+                }
+                var[by * bw + bx] = (q - ((s * s) >> 6)) / 63;
+            }
+        }
+        int[] out = new int[thresholds.length];
+        for (int i = 0; i < thresholds.length; i++) {
+            int p = HEADER, run = 0;
+            for (int v : var) {
+                if (v <= thresholds[i]) {
+                    run++;
+                } else {
+                    if (run > 0) { p += run / 255 + 1 + run; run = 0; }
+                    p += 65;
+                }
+            }
+            if (run > 0) p += run / 255 + 1 + run;
+            out[i] = p;
+        }
+        return out;
+    }
 }

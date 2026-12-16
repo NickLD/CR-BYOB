@@ -10,6 +10,13 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.22] - 2026-12-16
+
+### Changed
+- Sermoon S1 (preliminary): the log now notes how big the IR frames would be at less strict compression settings.
+  Nothing sent to Creality Scan changes. It's a test to see whether dark or colored objects could scan better over
+  Wi-Fi.
+
 ## [0.2.21] - 2026-12-16
 
 ### Fixed
