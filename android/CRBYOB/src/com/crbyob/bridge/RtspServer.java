@@ -550,7 +550,12 @@ final class RtspServer {
                         lastReport = nowMs;
                         bridge.irGate.report(port, cap.framesCaptured(), cap.framesDroppedQueue());
                     }
-                    if (gate && !bridge.irGate.admit(f.tsUs, p.fps)) {   // paired decimation on a slow link
+                    Integer t = null;
+                    if (lightTagged) {
+                        int code = camTag != null ? f.meta2 : f.meta;   // S1: SCR byte 1 (byte 0 is the camera)
+                        t = code >= 0 ? model.irLightTypes.get(code) : null;
+                    }
+                    if (gate && !bridge.irGate.admit(f.tsUs, p.fps, t != null ? t : -1)) {   // paired decimation on a slow link
                         cap.release(f);
                         skipped++;
                         stat.skipped.incrementAndGet();
@@ -558,8 +563,6 @@ final class RtspServer {
                     }
                     int light = 0;
                     if (lightTagged) {
-                        int code = camTag != null ? f.meta2 : f.meta;   // S1: SCR byte 1 (byte 0 is the camera)
-                        Integer t = code >= 0 ? model.irLightTypes.get(code) : null;
                         lightCount[t == null ? 8 : Math.max(0, Math.min(7, t))]++;
                         if (t == null && camTag != null) {               // the SDK drops S1 frames of unknown type
                             cap.release(f);

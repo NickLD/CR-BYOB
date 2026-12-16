@@ -10,6 +10,12 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.21] - 2026-12-16
+
+### Fixed
+- Sermoon S1 (preliminary): when a slow Wi-Fi link makes the bridge cut IR to half rate, it now keeps both of the
+  laser patterns the scanner alternates between. Before, it kept almost only one of them.
+
 ## [0.2.20] - 2026-12-15
 
 ### Fixed

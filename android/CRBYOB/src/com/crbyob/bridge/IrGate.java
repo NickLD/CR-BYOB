@@ -11,7 +11,8 @@ import java.util.Map;
 /**
  * Keeps IR_LEFT/IR_RIGHT drops paired when the WiFi link cannot carry every frame.
  * Both IR senders send only frames whose capture-time slot (shared phase, 1/fps grid) is a multiple
- * of k. k = 1 (send everything) until a sender's capture queue starts
+ * of k. When the IR frames cycle through several light types (the Sermoon S1's laser modes alternate 3, 4), whole
+ * cycles are kept or skipped together, so every light type still gets through. k = 1 (send everything) until a sender's capture queue starts
  * dropping frames because the socket is backlogged; then k grows (max 3). Recovery is adaptive: the
  * first attempt to go back up comes after 5 s without drops; if the link fails again within 6 s of a
  * step back up, the wait doubles (10, 20, 40, max 60 s); after 30 s stable at full rate it resets to 5 s. files/stream_map.json {"ir_decimation": 1|2|3|"auto"} overrides it.
@@ -27,6 +28,7 @@ final class IrGate {
     private final Map<Integer, long[]> last = new HashMap<>();   // port -> {frames, drops}
     private int fixed = 0;   // 0 = auto
     private long cfgReadMs;
+    private final long[] lightSeenMs = new long[8];   // light type -> last time a frame of it came by
 
     IrGate(File filesDir) {
         this.filesDir = filesDir;
@@ -47,16 +49,20 @@ final class IrGate {
         }
     }
 
-    synchronized boolean admit(long tsUs, int fps) {
+    /** light: the frame's light type 0..7, or -1 when the model doesn't tag them. */
+    synchronized boolean admit(long tsUs, int fps, int light) {
         long now = System.currentTimeMillis();
         readCfg(now);
         long period = 1_000_000L / Math.max(fps, 1);
         if (t0 == Long.MIN_VALUE || now - lastSeenMs > 2000) t0 = tsUs;
         lastSeenMs = now;
+        if (light >= 0 && light < lightSeenMs.length) lightSeenMs[light] = now;
         int kk = fixed > 0 ? fixed : k;
         if (kk <= 1) return true;
+        int cycle = 0;                                     // light types seen in the last 2 s
+        for (long t : lightSeenMs) if (t != 0 && now - t < 2000) cycle++;
         long slot = Math.floorDiv(tsUs - t0 + period / 2, period);
-        return Math.floorMod(slot, kk) == 0;
+        return Math.floorMod(Math.floorDiv(slot, Math.max(cycle, 1)), kk) == 0;
     }
 
     /** Called by each IR sender about every 2 s with its cumulative capture counters. */
