@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
 /** One RTSP server per port, RTP interleaved over TCP. */
 final class RtspServer {
     static final int RTP_CHUNK = 60000;
+    /** Thresholds rle_probe logs frame sizes for: Creality Scan asks the S1 for 20 (issue #57). */
+    static final int[] RLE_PROBE = {20, 15, 10, 7, 5, 3, 0};
     /** Limits on what a peer can make us buffer or run (anyone on the LAN / Wi-Fi Direct group can connect). */
     private static final int MAX_SESSIONS = 8, MAX_HEADER = 16 * 1024, MAX_BODY = 64 * 1024;
 
@@ -527,6 +529,7 @@ final class RtspServer {
                 // per stream_stats window: time inside socket writes (high = the PC or link is slow to take data)
                 // and the longest wait between frames (long with fast writes = this thread didn't get to run)
                 long wrNs = 0, wrMaxNs = 0, gapMaxNs = 0, winT0 = System.nanoTime(), lastTake = 0;
+                long lastProbeMs = 0;   // rle_probe: frame size at other thresholds, every 5 s (issue #57)
                 while (streaming) {
                     UvcCapture.Frame f = cap.take(500);
                     if (f == null) {
@@ -586,6 +589,16 @@ final class RtspServer {
                     if (enc != null) {                 // encode, then hand the capture buffer back early
                         try {
                             if (rle != null) rle.threshold = bridge.rleThreshold();   // 0x42A set mid-session
+                            if (rle != null && nowMs - lastProbeMs > 5000) {
+                                lastProbeMs = nowMs;
+                                long pt0 = System.nanoTime();
+                                int[] sz = RleCodec.sizesAt(f.data, p.width, p.height, RLE_PROBE);
+                                int[] kb = new int[sz.length];
+                                for (int i = 0; i < sz.length; i++) kb[i] = sz[i] / 1024;
+                                BLog.log("rle_probe", "port", port, "light", light, "threshold", rle.threshold,
+                                        "thresholds", java.util.Arrays.toString(RLE_PROBE), "kb", java.util.Arrays.toString(kb),
+                                        "raw_kb", p.width * p.height / 1024, "ms", (System.nanoTime() - pt0) / 1_000_000);
+                            }
                             dlen = enc.encode(f.data);
                             data = enc.buf();
                         } finally {
