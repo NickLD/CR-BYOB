@@ -10,6 +10,17 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-19
+
+### Added
+- Experimental: a "Larger USB transfers" switch. It reads about 128 KB per USB transfer instead of one video
+  payload, so the phone's USB controller handles about 10x fewer transfers. It's a test for phones that lose the
+  scanner mid-stream.
+
+### Fixed
+- When the phone's USB controller dropped the scanner mid-stream, about 55 MB of memory stayed in use after each
+  drop. After a few drops the app ran out of memory and crashed.
+
 ## [0.2.22] - 2026-12-16
 
 ### Changed

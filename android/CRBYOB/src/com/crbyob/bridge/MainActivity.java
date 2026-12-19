@@ -831,6 +831,21 @@ public final class MainActivity extends Activity {
         fpsNote = text(13, SUB, false);
         c.addView(fpsNote);
 
+        android.widget.Switch big = new android.widget.Switch(this);
+        big.setText("Larger USB transfers\n"
+                + "Reads about 128 KB per USB transfer instead of one small video payload, "
+                + "so the phone's USB controller handles about 10x fewer transfers. For phones that lose the "
+                + "scanner mid-stream. Applies when the next stream starts.");
+        big.setTextColor(SUB);
+        big.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        big.setChecked(getSharedPreferences("bridge", MODE_PRIVATE).getBoolean(Bridge.PREF_BIG_USB_XFERS, false));
+        big.setOnCheckedChangeListener((v, on) -> {
+            getSharedPreferences("bridge", MODE_PRIVATE).edit().putBoolean(Bridge.PREF_BIG_USB_XFERS, on).apply();
+            BLog.log("big_usb_xfers_set", "on", on);
+        });
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bl.topMargin = dp(12);
+        c.addView(big, bl);
     }
 
     private void buildEditor() {
