@@ -487,10 +487,11 @@ final class RtspServer {
                     int queued = bridge.streamMap().optInt("capture_queue", 0);
                     final UsbDesc.Profile up = p;
                     cap = SharedIrCapture.open(bridge.sharedIr, role.nodeKey(), camTag, p,
-                            queued > 0 ? queued : UvcCapture.queueDepth(p.fps), () -> new UvcCapture(o, vs, up, 0));
+                            queued > 0 ? queued : UvcCapture.queueDepth(p.fps),
+                            () -> new UvcCapture(o, vs, up, 0, bridge.bigUsbXfers()));
                 } else {
                     // stream_map.json "capture_queue": frames of slack per stream (default UvcCapture.queueDepth)
-                    cap = new UvcCapture(o, vs, p, bridge.streamMap().optInt("capture_queue", 0));
+                    cap = new UvcCapture(o, vs, p, bridge.streamMap().optInt("capture_queue", 0), bridge.bigUsbXfers());
                 }
                 cap.start();
                 String prof = p.fourcc + p.width + "x" + p.height + "@" + p.fps;

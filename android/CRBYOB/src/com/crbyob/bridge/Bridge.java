@@ -1168,6 +1168,13 @@ public final class Bridge {
         return prefs.getBoolean("p2p", false);
     }
 
+    /** Experimental "Larger USB transfers" (MainActivity), read at each stream start (UvcCapture.BIG_XFER). */
+    boolean bigUsbXfers() {
+        return prefs.getBoolean(PREF_BIG_USB_XFERS, false);
+    }
+
+    static final String PREF_BIG_USB_XFERS = "big_usb_xfers";
+
     /** Set one key in files/stream_map.json, keeping the others. */
     synchronized void putStreamMap(String key, Object value) {
         JSONObject j = streamMap();

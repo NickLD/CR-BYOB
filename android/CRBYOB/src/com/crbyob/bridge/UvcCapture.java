@@ -85,12 +85,20 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
         return Math.max(2, Math.min(n, URB_BUDGET / xferSize));
     }
 
+    /**
+     * Experimental (issue #66): transfer size with "larger USB transfers" on. Several whole payloads per request
+     * means about 10x fewer completions for the phone's host controller at 12 KB payloads (Raptor, Otter).
+     */
+    static final int BIG_XFER = 128 * 1024;
+
     private final Otter o;
     private final UsbDesc.Vs vs;
     public final UsbDesc.Profile p;
     private final String tag;
     private final int expected;          // w*h for GREY, 0 = any size
-    private int maxPayload, xferSize, frameCap;
+    private final boolean bigXfers;
+    int maxPayload, xferSize, frameCap;
+    int chunk;                           // bytes parsed as one transfer: xferSize, or maxPayload with bigXfers
 
     private final ArrayDeque<Frame> free = new ArrayDeque<>();
     private final ArrayDeque<Frame> filled = new ArrayDeque<>();
@@ -102,21 +110,25 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
 
     private final List<Otter.Xfer> xfers = new ArrayList<>();
     private int outstanding;
-    private boolean stopping;
+    private volatile boolean stopping;
     private UsbEndpoint ep;
 
     // stats (reaper thread)
     private long urbs, bytes, frames, dropErr, dropSize, dropQueue, dropSync, badHdr, queueFail;
     private long statT0, lastStat;
 
-    /** queued: frames the sender may fall behind (0 = {@link #queueDepth} for the profile's fps). */
-    public UvcCapture(Otter o, UsbDesc.Vs vs, UsbDesc.Profile p, int queued) {
+    /**
+     * queued: frames the sender may fall behind (0 = {@link #queueDepth} for the profile's fps).
+     * bigXfers: the experimental larger USB transfers ({@link #BIG_XFER}).
+     */
+    public UvcCapture(Otter o, UsbDesc.Vs vs, UsbDesc.Profile p, int queued, boolean bigXfers) {
         this.o = o;
         this.vs = vs;
         this.p = p;
         this.maxQueued = queued > 0 ? queued : queueDepth(p.fps);
         this.tag = "VS" + vs.iface + " " + p.fourcc.trim() + p.width + "x" + p.height + "@" + p.fps;
         this.expected = p.fourcc.equals("GREY") ? p.width * p.height : 0;
+        this.bigXfers = bigXfers;
     }
 
     public void start() throws IOException {
@@ -130,6 +142,13 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
         if (maxPayload <= 0) maxPayload = 512 * 1024;
         xferSize = ((maxPayload + mps - 1) / mps) * mps;
         if (xferSize > (2 << 20)) xferSize = 64 * 1024;   // huge payloads: spanning logic below handles it
+        chunk = xferSize;
+        // whole payloads only (a full one ends without a short packet, so the next starts right after it);
+        // before Android 9, UsbRequest.queue refused buffers over 16 KB
+        if (bigXfers && xferSize == maxPayload && android.os.Build.VERSION.SDK_INT >= 28) {
+            xferSize = maxPayload * Math.max(1, BIG_XFER / maxPayload);
+            chunk = maxPayload;
+        }
         int n = urbCount(xferSize);
 
         if (expected > 0) frameCap = expected + 64 * 1024;   // a bit of slack so oversize frames are detectable
@@ -153,7 +172,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
         if (outstanding == 0) throw new IOException("could not queue any bulk request");
         BLog.log("uvc_start", "stream", tag, "fmt", p.formatIndex, "frm", p.frameIndex, "interval", p.interval,
                 "max_payload", maxPayload, "max_frame", maxFrameSize, "xfer", xferSize, "urbs", outstanding,
-                "frame_cap", frameCap, "queue", maxQueued);
+                "frame_cap", frameCap, "queue", maxQueued, "big_xfers", bigXfers);
     }
 
     private int maxFrameSize;
@@ -197,7 +216,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
         }
         urbs++;
         bytes += len;
-        process(x.buf, len);
+        feed(x.buf, len);
         x.buf.clear();
         synchronized (this) {
             if (stopping) {
@@ -223,13 +242,23 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
         }
     }
 
-    /** uvc_video_decode_bulk */
-    private void process(ByteBuffer b, int n) {
+    /** One completed transfer of len bytes: a single chunk, or with bigXfers several whole payloads. */
+    void feed(ByteBuffer b, int len) {
+        if (chunk >= xferSize) {
+            process(b, 0, len);
+            return;
+        }
+        for (int at = 0; at < len; at += chunk) process(b, at, Math.min(chunk, len - at));
+    }
+
+    /** uvc_video_decode_bulk, on the n bytes at base */
+    private void process(ByteBuffer b, int base, int n) {
+        b.limit(base + n);                  // absolute reads below are checked against the limit
         int off = 0;
         if (hdrState == 0) {
             if (n == 0) return;
-            int hl = n >= 2 ? b.get(0) & 0xFF : 0;
-            int info = n >= 2 ? b.get(1) & 0xFF : 0;
+            int hl = n >= 2 ? b.get(base) & 0xFF : 0;
+            int info = n >= 2 ? b.get(base + 1) & 0xFF : 0;
             if (hl < 2 || hl > n) {
                 badHdr++;
                 hdrState = 2;
@@ -239,14 +268,13 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
                 off = hl;
                 if (cur != null) {                  // keep the frame's first and latest payload headers
                     int k = Math.min(hl, HDR_KEEP);
-                    b.limit(n);
-                    b.position(0);
+                    b.position(base);
                     if (cur.len == 0 && cur.firstHdrLen == 0) {
                         b.get(cur.firstHdr, 0, k);
                         cur.firstHdrLen = k;
                         cur.meta = tagByte(cur.firstHdr, k);
                         cur.meta2 = scrByte(cur.firstHdr, k, 1);
-                        b.position(0);
+                        b.position(base);
                     }
                     b.get(cur.lastHdr, 0, k);
                     cur.lastHdrLen = k;
@@ -263,14 +291,13 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
                 dl = cur.data.length - cur.len;
             }
             if (dl > 0) {
-                b.limit(n);
-                b.position(off);
+                b.position(base + off);
                 b.get(cur.data, cur.len, dl);
                 cur.len += dl;
             }
         }
         // payload ends with a short transfer or when it reaches dwMaxPayloadTransferSize
-        if (n < xferSize || payloadBytes >= maxPayload) {
+        if (n < chunk || payloadBytes >= maxPayload) {
             if (hdrState == 1) decodeEnd(savedInfo);
             hdrState = 0;
             payloadBytes = 0;
@@ -332,7 +359,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
             return;
         }
         frames++;
-        ScannerModel m = o.model;
+        ScannerModel m = o != null ? o.model : null;   // null in unit tests
         if (m != null && m.ptsTimestamps) {
             long pts = PtsClock.ptsOf(f.firstHdr, f.firstHdrLen);
             if (pts >= 0) f.tsUs = o.ptsClock.toUs(pts, f.tsUs);
@@ -383,7 +410,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
 
     private void recycle(Frame f) {
         synchronized (q) {
-            free.addLast(f);
+            if (!stopping) free.addLast(f);     // after close() the frames go to the garbage collector
         }
     }
 
@@ -432,6 +459,15 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
             for (Otter.Xfer x : xfers) {
                 try { x.req.close(); } catch (Exception ignored) { }
             }
+        } else {
+            // A dead host controller never returns these requests, and Android keeps a reference to each queued
+            // one. Through its client data that kept this capture and its frames (about 27 MB per IR stream)
+            // after every drop, until the app ran out of memory (issue #67).
+            for (Otter.Xfer x : xfers) x.req.setClientData(null);
+        }
+        synchronized (q) {
+            free.clear();
+            filled.clear();
         }
         if (!o.isClosed()) {
             // uvcvideo stops a bulk stream with CLEAR_FEATURE(ENDPOINT_HALT) on the streaming endpoint;
