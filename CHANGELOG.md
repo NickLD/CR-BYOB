@@ -19,7 +19,7 @@ when tagging. A release build fails if its version has no dated section here.
 
 ### Fixed
 - When the phone's USB controller dropped the scanner mid-stream, about 55 MB of memory stayed in use after each
-  drop. After a few drops the app ran out of memory and crashed.
+  drop.
 
 ## [0.2.22] - 2026-12-16
 
