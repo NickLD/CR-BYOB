@@ -49,6 +49,8 @@ final class ScannerModel {
     final int[] rleParams = {100, 60, 6, 15, 15};
     final int rlePadTo;
     final List<int[]> irPreStreamProps = new ArrayList<>();
+    /** Camera props (2000..2027) to forward to the scanner's vendor protocol instead of answering from UVC. */
+    final java.util.Set<Integer> vendorProps = new java.util.HashSet<>();
     /**
      * IR frame light type by a byte of the frame's UVC payload header SCR field, sent to the PC with each IR frame:
      * byte 0 for the Raptor (laser lines vs infrared), byte 1 when irCameraTag is set (the Sermoon S1). Empty: the
@@ -263,6 +265,8 @@ final class ScannerModel {
         if (rp != null) for (int i = 0; i < Math.min(5, rp.length()); i++) rleParams[i] = rp.getInt(i);
         this.rlePadTo = rle != null ? rle.optInt("pad_to", 1500) : 1500;
         pairs(m.optJSONArray("ir_pre_stream_props"), irPreStreamProps);
+        JSONArray vp = m.optJSONArray("vendor_props");
+        if (vp != null) for (int i = 0; i < vp.length(); i++) vendorProps.add(vp.optInt(i));
         JSONObject lt = m.optJSONObject("ir_light_types");
         if (lt != null) for (Iterator<String> it = lt.keys(); it.hasNext(); ) {
             String k = it.next();
