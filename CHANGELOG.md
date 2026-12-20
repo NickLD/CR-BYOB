@@ -10,6 +10,12 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.24] - 2026-12-20
+
+### Fixed
+- Sermoon S1: Creality Scan's IR exposure setting now reaches the scanner the way it does over USB. Before, the
+  laser could end up dimmer than over USB.
+
 ## [0.2.23] - 2026-12-19
 
 ### Added

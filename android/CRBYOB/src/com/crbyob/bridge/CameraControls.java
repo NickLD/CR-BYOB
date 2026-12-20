@@ -83,6 +83,8 @@ final class CameraControls {
         Ctl ctl = prop >= 0 && prop < 100000 ? PROPS.get((int) prop) : null;
         if (ctl == null || (op != Hp.OP_GET_PROPERTY && op != Hp.OP_SET_PROPERTY)) return null;
         Otter o = bridge.otter;
+        ScannerModel m = o != null ? o.model : null;
+        if (m != null && m.vendorProps.contains((int) prop)) return null;   // the scanner's own handler
         UsbDesc.Vc vc = null;
         if (o != null) {
             // depth and IR controls fall back to the other IR roles: the Sermoon S1 has only ir_l/ir_r (issue #57),
