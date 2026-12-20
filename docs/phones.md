@@ -9,9 +9,9 @@ port unless the phone's section names another scanner.
 | [Google Pixel 9a](#google-pixel-9a) | 17 | — | — | — | ✅ | [anonymous report](https://github.com/NickLD/CR-BYOB/issues/69) |
 | [Google Pixel 6](#google-pixel-6) | 17 | — | ✅ | ✅ | — | [@Xalies](https://github.com/Xalies) |
 | [Google Pixel 5](#google-pixel-5) | 14 | ✅ | 🟡 | 🟡 | ⚠️ | [@NickLD](https://github.com/NickLD) |
-| [Samsung Galaxy S23 Ultra](#samsung-galaxy-s23-ultra) | 16 | — | — | — | ✅ | [@lihomanovdv](https://github.com/lihomanovdv) |
 | [Samsung Galaxy Z Flip 8](#samsung-galaxy-z-flip-8) | 17 | — | ✅ | — | — | [@SelfMadeDiesel](https://github.com/SelfMadeDiesel) |
 | [Samsung Galaxy S24 FE](#samsung-galaxy-s24-fe) | 17 | — | — | — | ✅* | [anonymous report](https://github.com/NickLD/CR-BYOB/issues/30) |
+| [Samsung Galaxy S23 Ultra](#samsung-galaxy-s23-ultra) | 16 | — | — | — | ✅ | [@lihomanovdv](https://github.com/lihomanovdv) |
 
 ✅ Full performance &nbsp;·&nbsp; 🟡 Works, with limits &nbsp;·&nbsp; ⚠️ Not recommended &nbsp;·&nbsp; — Not tested &nbsp;·&nbsp; ✅* Works per the report, with an unconfirmed note in the phone's section
 
@@ -78,19 +78,6 @@ Android 14 · Reported by [@NickLD](https://github.com/NickLD)
 The app warns when the phone is still on a Wi-Fi network while Wi-Fi Direct runs. Disconnect from that
 network, or use Ethernet.
 
-## Samsung Galaxy S23 Ultra
-
-Android 16 · Reported by [@lihomanovdv](https://github.com/lihomanovdv) ([#12](https://github.com/NickLD/CR-BYOB/issues/12))
-
-| Connection | Result |
-|---|---|
-| Ethernet | — Not tested |
-| Wi-Fi | — Not tested |
-| Wi-Fi Direct | — Not tested |
-| This phone only (Local Mobile App Scanning) | ✅ Preview and a full scan on the `Max` frame-rate setting: 28 to 30 fps, every frame sent. |
-
-Tested with CrealityScan 3.1.2 on Android, powered from the phone with no external battery.
-
 ## Samsung Galaxy Z Flip 8
 
 Android 17 · Reported by [@SelfMadeDiesel](https://github.com/SelfMadeDiesel) ([#20](https://github.com/NickLD/CR-BYOB/issues/20))
@@ -116,3 +103,16 @@ Android 17 · Reported by [anonymous report](https://github.com/NickLD/CR-BYOB/i
 | This phone only (Local Mobile App Scanning) | ✅* Preview and a full scan on the `Boost` frame-rate setting: about 20 fps, every frame sent. *Unconfirmed: streams ran well below the requested frame rate in the report's log ([asked](https://github.com/NickLD/CR-BYOB/issues/30#issuecomment-6862428037)). |
 
 From a device report on CR-BYOB 0.2.12 with scanner firmware 1.2.2.
+
+## Samsung Galaxy S23 Ultra
+
+Android 16 · Reported by [@lihomanovdv](https://github.com/lihomanovdv) ([#12](https://github.com/NickLD/CR-BYOB/issues/12))
+
+| Connection | Result |
+|---|---|
+| Ethernet | — Not tested |
+| Wi-Fi | — Not tested |
+| Wi-Fi Direct | — Not tested |
+| This phone only (Local Mobile App Scanning) | ✅ Preview and a full scan on the `Max` frame-rate setting: 28 to 30 fps, every frame sent. |
+
+Tested with CrealityScan 3.1.2 on Android, powered from the phone with no external battery.
