@@ -76,11 +76,11 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
      * Bytes kept queued per stream. A scanner's FIFO overflows when no request is waiting, and the lost chunk
      * breaks the whole frame. 16 x 12 KB (the Raptor's payload size) is under 2 ms at 1920x1200@50: on a
      * Pixel 8 Pro that arrived at 94% of the bytes but only 55% of the frames (issue #15). 1 MB is about 9 ms.
-     * 1 MB is also only 33 ms of one Otter IR camera at 30 fps: with Creality Scan reconstructing on the same
-     * phone, both IR cameras fell to 7 fps of error-flagged frames while color held 30 (issue #75). 3 MB is
-     * about 100 ms there; 3 streams still fit usbfs's 16 MB.
+     * Not more requests: 256 x 12 KB per stream (3 MB) left an Otter's IR cameras sending a handful of frames
+     * after each start on a Pixel 10, and overlapping restarts ran out of usbfs memory until the scanner dropped
+     * (issue #75). 26 x 120 KB with larger USB transfers was fine.
      */
-    static final int IN_FLIGHT = 3 << 20;
+    static final int IN_FLIGHT = 1 << 20;
 
     /** Requests to keep queued for transfers of xferSize: IN_FLIGHT worth, at least 16, within URB_BUDGET. */
     static int urbCount(int xferSize) {

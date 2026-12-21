@@ -69,9 +69,8 @@ public class RaptorDepthTest {
 
     @Test
     public void smallPayloadsGetMoreRequestsInFlight() {
-        assertEquals(256, UvcCapture.urbCount(12288));         // the Raptor and Otter: 3 MB instead of 192 KB
-        assertEquals(48, UvcCapture.urbCount(64 * 1024));      // 3 MB at 64 KB too
-        assertEquals(24, UvcCapture.urbCount(128 * 1024));     // "Larger USB transfers"
+        assertEquals(86, UvcCapture.urbCount(12288));          // the Raptor: about 1 MB instead of 192 KB
+        assertEquals(16, UvcCapture.urbCount(64 * 1024));      // 64 KB and up: unchanged
         assertEquals(8, UvcCapture.urbCount(512 * 1024));      // capped by URB_BUDGET, as before
         assertEquals(2, UvcCapture.urbCount(2 << 20));
     }
