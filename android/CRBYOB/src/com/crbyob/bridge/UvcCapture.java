@@ -76,8 +76,11 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
      * Bytes kept queued per stream. A scanner's FIFO overflows when no request is waiting, and the lost chunk
      * breaks the whole frame. 16 x 12 KB (the Raptor's payload size) is under 2 ms at 1920x1200@50: on a
      * Pixel 8 Pro that arrived at 94% of the bytes but only 55% of the frames (issue #15). 1 MB is about 9 ms.
+     * 1 MB is also only 33 ms of one Otter IR camera at 30 fps: with Creality Scan reconstructing on the same
+     * phone, both IR cameras fell to 7 fps of error-flagged frames while color held 30 (issue #75). 3 MB is
+     * about 100 ms there; 3 streams still fit usbfs's 16 MB.
      */
-    static final int IN_FLIGHT = 1 << 20;
+    static final int IN_FLIGHT = 3 << 20;
 
     /** Requests to keep queued for transfers of xferSize: IN_FLIGHT worth, at least 16, within URB_BUDGET. */
     static int urbCount(int xferSize) {
@@ -116,6 +119,7 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
     // stats (reaper thread)
     private long urbs, bytes, frames, dropErr, dropSize, dropQueue, dropSync, badHdr, queueFail;
     private long statT0, lastStat;
+    private long lastDone, gapMax;               // longest wait between this stream's completed transfers
 
     /**
      * queued: frames the sender may fall behind (0 = {@link #queueDepth} for the profile's fps).
@@ -214,6 +218,9 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
                 return;
             }
         }
+        long done = System.nanoTime();
+        if (lastDone != 0) gapMax = Math.max(gapMax, done - lastDone);
+        lastDone = done;
         urbs++;
         bytes += len;
         feed(x.buf, len);
@@ -238,7 +245,8 @@ public final class UvcCapture implements Otter.Sink, FrameSource {
                     "mbps", Math.round(bytes * 8 / dt / 1e5) / 10.0, "urbs", urbs, "drop_err", dropErr,
                     "drop_size", dropSize, "drop_queue", dropQueue, "drop_sync", dropSync, "bad_hdr", badHdr,
                     "queue_fail", queueFail, "tag", histogram(tagCounts), "tag2", histogram(tag2Counts),
-                    "vendor", histogram(vendorCounts));
+                    "vendor", histogram(vendorCounts), "gap_max_ms", gapMax / 1_000_000);
+            gapMax = 0;
         }
     }
 

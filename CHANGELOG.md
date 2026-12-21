@@ -10,6 +10,11 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+### Fixed
+- Scanning with the CrealityScan app on the same phone: the IR cameras could fall from 30 to about 7 fps a minute
+  into a scan while the phone was busy reconstructing. CR-BYOB now reads the scanner at a higher priority and
+  keeps about 3x more USB transfers waiting.
+
 ## [0.2.24] - 2026-12-20
 
 ### Fixed
