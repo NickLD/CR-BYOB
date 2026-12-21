@@ -10,6 +10,8 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+## [0.2.25] - 2026-12-20
+
 ### Added
 - When the bridge restarts while Creality Scan is connected, CR-BYOB now tells you to restart Creality Scan.
   Creality Scan keeps showing the scanner as connected but can't get the connection back by itself.
@@ -20,8 +22,8 @@ when tagging. A release build fails if its version has no dated section here.
   restarting the streams.
 
 ### Fixed
-- Scanning with Creality Scan on the same phone: the IR cameras could fall from 30 to about 7 fps a minute into a
-  scan while the phone was busy reconstructing. CR-BYOB now reads the scanner at a higher priority.
+- Scanning with Creality Scan on the same phone: CR-BYOB now reads the scanner at a higher priority. This may
+  help when the IR frame rate drops partway into a large scan while the phone is busy reconstructing.
 
 ## [0.2.24] - 2026-12-20
 
