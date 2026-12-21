@@ -550,6 +550,7 @@ final class Dash {
         } else {
             UsbDevice d = b.findDevice();
             s.scannerState = d == null ? "Not connected"
+                    : d.getDeviceName().equals(b.usb2Held) ? "On USB 2"
                     : ((android.hardware.usb.UsbManager) b.ctx.getSystemService(Context.USB_SERVICE)).hasPermission(d) ? "Connecting…" : "Attached, waiting for USB permission";
         }
         Intent bat = b.ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -657,6 +658,9 @@ final class Dash {
             if (s.brownOut) {
                 s.heroText = "Scanner lost power";
                 s.heroSub = "It disconnected while the phone was on battery. Use a powered USB-C hub.";
+            } else if ("On USB 2".equals(s.scannerState)) {
+                s.heroText = "Scanner is on USB 2";
+                s.heroSub = "Replug it so it connects at USB 3: check the cable, hub and port";
             } else if ("Not connected".equals(s.scannerState)) {
                 s.heroText = "Scanner not connected";
                 s.heroSub = "Plug the CR-Scan Otter in through a powered USB 3 hub";

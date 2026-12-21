@@ -105,6 +105,14 @@ public final class Bridge {
     final MirrorWatch mirrorWatch = new MirrorWatch(true);
     final Dash dash = new Dash(this);
     volatile long permissionPending;
+    /** Device name of a scanner left closed because it came up at USB 2; null otherwise. */
+    volatile String usb2Held;
+    /** Creality Scan had a session open when the last run ended ("local" or "pc"); null once it opens a new one. */
+    private volatile String staleSession;
+    private volatile long sessionAt;
+    /** Restart hint showing since (0 = none), and for whom ("local" or "pc"). */
+    volatile long restartHintAt;
+    volatile String restartHintFor;
     // Counted where they happen: Dash samples once a second and would miss a scanner that drops and is back in between.
     final java.util.concurrent.atomic.AtomicInteger scannerOpens = new java.util.concurrent.atomic.AtomicInteger(),
             scannerDetaches = new java.util.concurrent.atomic.AtomicInteger();
@@ -162,6 +170,7 @@ public final class Bridge {
     public synchronized void start() throws Exception {
         if (running) return;
         running = true;
+        staleSession = prefs.getString("cs_session", null);
         try {
             startServers();
         } catch (Exception e) {
@@ -297,6 +306,54 @@ public final class Bridge {
         return Hp.hex(mac, 4, 2).toUpperCase(java.util.Locale.US);
     }
 
+    // ------------------------------------------------------------------ Creality Scan left on a dead session
+    // Stopping the bridge closes Creality Scan's control session. Creality Scan never reopens it: it keeps showing
+    // the scanner as connected, re-reads only the probe set, and its preview and calibration fail until it is
+    // restarted. Remembered in prefs so a crash or force-stop counts too.
+
+    /** HostServer: a control connection stayed open long enough to be Creality Scan's session, not a probe. */
+    void sessionOpened(boolean local) {
+        prefs.edit().putString("cs_session", local ? "local" : "pc").apply();
+        staleSession = null;
+        sessionAt = System.currentTimeMillis();
+        if (restartHintAt != 0) {
+            restartHintAt = 0;
+            BLog.log("restart_hint_cleared");
+        }
+    }
+
+    /** HostServer: Creality Scan closed its session while the bridge ran, so nothing is left dangling. */
+    void sessionClosed() {
+        prefs.edit().remove("cs_session").apply();
+    }
+
+    /** HostServer: a probe closed. After a run that ended under an open session, no session within 3 s = stale. */
+    void probeClosed() {
+        String kind = staleSession;
+        if (kind == null || restartHintAt != 0) return;
+        long probe = System.currentTimeMillis();
+        new Thread(() -> {
+            try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
+            if (!running || sessionAt >= probe || staleSession == null) return;
+            staleSession = null;                 // once per run: Creality Scan's device list keeps probing
+            restartHintFor = kind;
+            restartHintAt = System.currentTimeMillis();
+            BLog.log("restart_hint", "for", kind);
+            dash.event("Creality Scan needs a restart: it was connected when the bridge stopped");
+        }, "restart-hint").start();
+    }
+
+    /** Title and text of the restart hint, for the dialog and the notification. */
+    static String[] restartHintText(boolean local) {
+        String app = local ? "Creality Scan" : "Creality Scan on your PC";
+        return new String[]{local ? "Restart Creality Scan" : "Restart Creality Scan on your PC",
+                "The bridge restarted while " + app + " was connected. " + app + " still shows the scanner as "
+                        + "connected, but it has lost the connection and can't get it back, so the preview and "
+                        + "calibration will fail.\n\nIf you haven't restarted it since, "
+                        + (local ? "close Creality Scan completely (swipe it away or force-stop it), then open it again."
+                                 : "close Creality Scan on the PC and open it again.")};
+    }
+
     // ------------------------------------------------------------------ USB attach/detach
     public UsbDevice findDevice() {
         for (UsbDevice d : usb.getDeviceList().values()) if (Otter.isOrbbec(d)) return d;
@@ -334,6 +391,18 @@ public final class Bridge {
                     o.close();
                     return;
                 }
+                // At USB 2 the streams don't fit, and Creality Scan keeps the slower modes it reads now even after the
+                // scanner comes back at USB 3 (a hub's power was replugged). Stay "no scanner" until a USB 3 attach.
+                if (!Dash.usbSuper(o.desc)) {
+                    o.close();
+                    if (!d.getDeviceName().equals(usb2Held)) {
+                        usb2Held = d.getDeviceName();
+                        BLog.log("scanner_usb2_held", "dev", d.getDeviceName());
+                        dash.event("Scanner connected at USB 2: waiting for USB 3");
+                    }
+                    return;
+                }
+                usb2Held = null;
                 applyModel(o);
                 otter = o;
                 String fw = o.probeVersion();

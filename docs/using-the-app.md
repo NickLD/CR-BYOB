@@ -199,8 +199,9 @@ Tap a question to open it.
 <details>
 <summary><a id="scanner-is-on-usb-2"></a>The app says the scanner is on USB 2?</summary>
 
-The dashboard says `Can't start: scanner is on USB 2` when the scanner connected at USB 2 speed. The bridge
-needs USB 3: the scanner's streams don't fit in USB 2. Things to try, roughly in this order:
+The dashboard says `Can't start: scanner is on USB 2` when the scanner connected at USB 2 speed, or
+`Scanner is on USB 2` if the bridge was already running. The bridge needs USB 3 and doesn't use the scanner
+until it's back on USB 3: the scanner's streams don't fit in USB 2. Things to try, roughly in this order:
 
 - **Unplug the hub from the phone and plug it back in.** A USB-C plug that's slightly loose, or was seated at
   an angle, often comes back as USB 2. Flipping the plug over can also help.

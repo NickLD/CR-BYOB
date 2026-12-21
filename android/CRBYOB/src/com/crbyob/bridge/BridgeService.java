@@ -26,6 +26,9 @@ public final class BridgeService extends Service {
     static final String ACTION_USB_PERMISSION = "com.crbyob.bridge.USB_PERMISSION";
     private static final String CHANNEL = "bridge";
     private static final int NOTIF_ID = 1;
+    private static final String ALERTS = "alerts";
+    private static final int HINT_ID = 2;
+    private long hintPosted;
 
     static volatile Bridge bridge;
     private WifiManager.MulticastLock mcLock;
@@ -176,9 +179,33 @@ public final class BridgeService extends Service {
                 lastNotif = t;
                 getSystemService(NotificationManager.class).notify(NOTIF_ID, buildNotification(t));
             }
+            long at = b.restartHintAt;
+            if (at != hintPosted) {
+                hintPosted = at;
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (at == 0) nm.cancel(HINT_ID);
+                else nm.notify(HINT_ID, buildHint("local".equals(b.restartHintFor)));
+            }
             main.postDelayed(this, 2000);
         }
     };
+
+    /** Pops up over Creality Scan (the bridge channel is low importance); tapping it opens the dashboard's dialog. */
+    private Notification buildHint(boolean local) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(ALERTS) == null)
+            nm.createNotificationChannel(new NotificationChannel(ALERTS, "Creality Scan needs attention", NotificationManager.IMPORTANCE_HIGH));
+        String[] t = Bridge.restartHintText(local);
+        PendingIntent pi = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, ALERTS)
+                .setContentTitle(t[0])
+                .setContentText(t[1])
+                .setStyle(new Notification.BigTextStyle().bigText(t[1]))
+                .setSmallIcon(R.drawable.ic_stat_bridge)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build();
+    }
 
     private void goForeground() {
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -225,6 +252,7 @@ public final class BridgeService extends Service {
     @Override
     public void onDestroy() {
         main.removeCallbacks(notifTick);
+        getSystemService(NotificationManager.class).cancel(HINT_ID);
         Bridge b = bridge;
         bridge = null;
         if (b != null) {

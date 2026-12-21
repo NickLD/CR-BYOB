@@ -539,6 +539,8 @@ public final class MainActivity extends Activity {
     private LinearLayout sessCard, sessDetails;
     private TextView sessDetailsHdr;
     private boolean sessOpen;
+    private long restartHintShown;
+    private android.app.AlertDialog restartHint;
     private final TextView[] sTime = new TextView[3], sData = new TextView[3];
     private final TextView[][] sFrames = new TextView[4][3];
     private static final String[] DET = {"PC control drops", "RTSP closes / errors", "IMU reconnects", "Scanner USB detach / attach",
@@ -928,6 +930,26 @@ public final class MainActivity extends Activity {
         d.setOnDismissListener(x -> sv.removeView(p2pEditor));
         d.show();
         Widgets.styleDialog(d);
+    }
+
+    /** Bridge.probeClosed's hint, once per occurrence; gone when Creality Scan opens a new session. */
+    private void showRestartHint(Bridge b) {
+        long at = b != null ? b.restartHintAt : 0;
+        if (at == 0) {
+            if (restartHint != null) restartHint.dismiss();
+            return;
+        }
+        if (at == restartHintShown) return;
+        restartHintShown = at;
+        String[] t = Bridge.restartHintText("local".equals(b.restartHintFor));
+        restartHint = new android.app.AlertDialog.Builder(this)
+                .setTitle(t[0])
+                .setMessage(t[1])
+                .setPositiveButton("OK", null)
+                .create();
+        restartHint.setOnDismissListener(x -> restartHint = null);
+        restartHint.show();
+        Widgets.styleDialog(restartHint);
     }
 
     private boolean validateEditor() {
@@ -1681,7 +1703,8 @@ public final class MainActivity extends Activity {
     /**
      * Bridge off and the plugged-in scanner's descriptors say USB 2: Start stays disabled. USB 3 is required (the
      * streams need more than USB 2 carries), and a USB 3 device at SuperSpeed always reports USB 3, so this
-     * doesn't misfire on a good link. A running bridge isn't stopped if the link drops; it shows the warning instead.
+     * doesn't misfire on a good link. A running bridge leaves a scanner that attaches at USB 2 closed until it's
+     * back at USB 3 (Bridge.onAttached).
      */
     static boolean usb2Block(Dash.Snap s) {
         return s != null && !s.scanner && s.plugProbed && !s.usbSuper;
@@ -1712,6 +1735,7 @@ public final class MainActivity extends Activity {
     private void render(boolean resample) {
         Bridge b = BridgeService.current();
         Dash.Snap s = b != null ? b.dash.snap : null;
+        showRestartHint(b);
         if (s == null) {
             if (idleSnap == null) {
                 idleSnap = sampleIdle();

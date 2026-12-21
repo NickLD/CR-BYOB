@@ -87,7 +87,7 @@ public final class HostServer {
         StallGuard guard = StallGuard.watch(c, "hp");
         long opened = System.currentTimeMillis();
         int handled = 0;
-        boolean failed = false;
+        boolean failed = false, session = false;
         try {
             DataInputStream in = new DataInputStream(c.getInputStream());
             OutputStream out = c.getOutputStream();
@@ -127,6 +127,10 @@ public final class HostServer {
                         "prop", prop >= 0 ? "0x" + Long.toHexString(prop) : null,
                         "plen", payload.length, "payload", Hp.hex(payload, 64), "answer", note[0]);
                 handled++;
+                if (!session && System.currentTimeMillis() - opened > 3000) {     // probes close within ~0.5 s
+                    session = true;
+                    bridge.sessionOpened(c.getInetAddress().isLoopbackAddress());
+                }
                 if (reply != null) {
                     guard.write(out, reply, 0, reply.length);
                     out.flush();
@@ -145,6 +149,8 @@ public final class HostServer {
             // 8090 connection open: its RTSP/IMU sessions are orphans, so free the scanner nodes now.
             // Short probe connections (discovery checks, < 5 s / no requests) never trigger this.
             String ip = c.getInetAddress().getHostAddress();
+            if (running && session) bridge.sessionClosed();
+            else if (running && handled > 0) bridge.probeClosed();
             if (running && System.currentTimeMillis() - opened > 5000 && handled > 0 && !hasConn(ip))
                 bridge.dropPeer(x -> x.equals(ip), failed ? "control connection error" : "control connection closed");
         }

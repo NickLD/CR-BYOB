@@ -131,7 +131,6 @@ public final class Otter {
                     "name", ui.getName(), "ok", ok);
         }
         reaper = new Thread(this::reapLoop, "usb-reaper");
-        reaper.setPriority(Thread.MAX_PRIORITY);
         reaper.start();
         findXu();
     }
@@ -298,6 +297,13 @@ public final class Otter {
 
     // ------------------------------------------------------------------ reaper
     private void reapLoop() {
+        // Thread.MAX_PRIORITY is only about nice -8: a busy top app (Creality Scan on this phone) still starves it
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
+        } catch (RuntimeException e) {
+            BLog.log("usb_reaper_priority_failed", "err", String.valueOf(e));
+        }
+        BLog.log("usb_reaper_priority", "nice", android.os.Process.getThreadPriority(android.os.Process.myTid()));
         int nulls = 0;
         while (!closed) {
             UsbRequest r;
