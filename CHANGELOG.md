@@ -10,6 +10,11 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+### Changed
+- A running bridge now waits when the scanner connects at USB 2 (for example while a hub's power is replugged)
+  and only uses it once it's back on USB 3. Before, Creality Scan could pick up the slower USB 2 modes and keep
+  restarting the streams.
+
 ### Fixed
 - Scanning with the CrealityScan app on the same phone: the IR cameras could fall from 30 to about 7 fps a minute
   into a scan while the phone was busy reconstructing. CR-BYOB now reads the scanner at a higher priority.

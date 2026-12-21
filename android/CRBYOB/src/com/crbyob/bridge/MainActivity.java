@@ -1681,7 +1681,8 @@ public final class MainActivity extends Activity {
     /**
      * Bridge off and the plugged-in scanner's descriptors say USB 2: Start stays disabled. USB 3 is required (the
      * streams need more than USB 2 carries), and a USB 3 device at SuperSpeed always reports USB 3, so this
-     * doesn't misfire on a good link. A running bridge isn't stopped if the link drops; it shows the warning instead.
+     * doesn't misfire on a good link. A running bridge leaves a scanner that attaches at USB 2 closed until it's
+     * back at USB 3 (Bridge.onAttached).
      */
     static boolean usb2Block(Dash.Snap s) {
         return s != null && !s.scanner && s.plugProbed && !s.usbSuper;

@@ -105,6 +105,8 @@ public final class Bridge {
     final MirrorWatch mirrorWatch = new MirrorWatch(true);
     final Dash dash = new Dash(this);
     volatile long permissionPending;
+    /** Device name of a scanner left closed because it came up at USB 2; null otherwise. */
+    volatile String usb2Held;
     // Counted where they happen: Dash samples once a second and would miss a scanner that drops and is back in between.
     final java.util.concurrent.atomic.AtomicInteger scannerOpens = new java.util.concurrent.atomic.AtomicInteger(),
             scannerDetaches = new java.util.concurrent.atomic.AtomicInteger();
@@ -334,6 +336,18 @@ public final class Bridge {
                     o.close();
                     return;
                 }
+                // At USB 2 the streams don't fit, and Creality Scan keeps the slower modes it reads now even after the
+                // scanner comes back at USB 3 (a hub's power was replugged). Stay "no scanner" until a USB 3 attach.
+                if (!Dash.usbSuper(o.desc)) {
+                    o.close();
+                    if (!d.getDeviceName().equals(usb2Held)) {
+                        usb2Held = d.getDeviceName();
+                        BLog.log("scanner_usb2_held", "dev", d.getDeviceName());
+                        dash.event("Scanner connected at USB 2: waiting for USB 3");
+                    }
+                    return;
+                }
+                usb2Held = null;
                 applyModel(o);
                 otter = o;
                 String fw = o.probeVersion();
