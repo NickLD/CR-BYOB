@@ -99,6 +99,7 @@ public final class Bridge {
     ImuServer imu;
     final CameraControls controls;
     final IrGate irGate;
+    final IrPairs irPairs = new IrPairs();
     volatile boolean running;
     final P2pGroup p2p;
     final LinkTest linkTest = new LinkTest();

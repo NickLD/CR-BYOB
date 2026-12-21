@@ -475,6 +475,7 @@ final class RtspServer {
             bridge.nodeHolders.put(lockKey, this);
             guard.lastWriteDoneMs = System.currentTimeMillis();     // grace for camera start-up
             FrameSource cap = null;
+            int pairSide = -1;                                   // side joined to bridge.irPairs, -1 = none
             try {
                 if (isIr) for (int[] pp : model.irPreStreamProps) bridge.scannerSetBool(pp[0], pp[1]);
                 Otter o = bridge.otter;
@@ -494,6 +495,10 @@ final class RtspServer {
                     cap = new UvcCapture(o, vs, p, bridge.streamMap().optInt("capture_queue", 0), bridge.bigUsbXfers());
                 }
                 cap.start();
+                if (isIr) {                                      // left/right frames go out only in pairs
+                    pairSide = stype == Bridge.ST_IR_R ? 1 : 0;
+                    bridge.irPairs.join(pairSide);
+                }
                 String prof = p.fourcc + p.width + "x" + p.height + "@" + p.fps;
                 RleCodec rle = synth != null && synth.equals("RLE ")
                         ? new RleCodec(p.width, p.height, bridge.rleThreshold(), model.rlePadTo) : null;
@@ -526,7 +531,7 @@ final class RtspServer {
                 byte[] pkt = new byte[4 + 12 + RTP_CHUNK];
                 long n = 0, sent = 0, t0 = System.nanoTime();
                 double idle = 0;
-                long lastReport = System.currentTimeMillis(), skipped = 0;
+                long lastReport = System.currentTimeMillis(), skipped = 0, pairDropped = 0;
                 // per stream_stats window: time inside socket writes (high = the PC or link is slow to take data)
                 // and the longest wait between frames (long with fast writes = this thread didn't get to run)
                 long wrNs = 0, wrMaxNs = 0, gapMaxNs = 0, winT0 = System.nanoTime(), lastTake = 0;
@@ -562,6 +567,14 @@ final class RtspServer {
                     if (gate && !bridge.irGate.admit(f.tsUs, p.fps, t != null ? t : -1)) {   // paired decimation on a slow link
                         cap.release(f);
                         skipped++;
+                        stat.skipped.incrementAndGet();
+                        continue;
+                    }
+                    // a frame the other IR side lost (its capture queue dropped it) is left out here too; before
+                    // the light-type filter, so both sides see every frame even when they want different types
+                    if (isIr && !bridge.irPairs.admit(pairSide, f.tsUs, p.fps)) {
+                        cap.release(f);
+                        pairDropped++;
                         stat.skipped.incrementAndGet();
                         continue;
                     }
@@ -663,7 +676,7 @@ final class RtspServer {
                         BLog.log("stream_stats", "port", port, "type", stype, "frames", n,
                                 "fps", Math.round(n / dt * 10) / 10.0, "mbps", Math.round(sent * 8 / dt / 1e5) / 10.0,
                                 "captured", cap.framesCaptured(), "queue_drops", cap.framesDroppedQueue(),
-                                "skipped", skipped, "ir_k", isIr ? (gate ? bridge.irGate.k() : 1) : 0,
+                                "skipped", skipped, "pair_dropped", pairDropped, "ir_k", isIr ? (gate ? bridge.irGate.k() : 1) : 0,
                                 "enc_kb", es != null && es[0] > 0 ? (Object) (es[1] / es[0] / 1024) : null,
                                 "enc_ms", es != null && es[0] > 0 ? (Object) (Math.round(es[2] / 1e5 / es[0]) / 10.0) : null,
                                 "write_pct", Math.round(wrNs * 100.0 / Math.max(1, System.nanoTime() - winT0)),
@@ -684,6 +697,7 @@ final class RtspServer {
                 SessionStats.cur.rtspErrors.incrementAndGet();
             } finally {
                 streaming = false;
+                if (pairSide >= 0) bridge.irPairs.leave(pairSide);   // the other IR side stops waiting for this one
                 if (cap != null) {
                     stat.active = Math.max(0, stat.active - 1);
                     SessionStats.cur.uvcErrors.addAndGet(cap.uvcErrors());

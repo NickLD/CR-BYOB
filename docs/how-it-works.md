@@ -59,7 +59,9 @@ stopped with CLEAR_FEATURE(ENDPOINT_HALT) and SET_INTERFACE(alt 0).
 - **Paired IR decimation**: when the link can't carry both raw IR streams (about 245 Mbit/s for the Otter), independent
   per-stream queues would drop different exposures on left and right. `IrGate` then sends only frames on a
   shared capture-time grid (every k-th 1/15 s slot, k ≤ 3, automatic), so drops stay paired. With no drops,
-  k stays 1.
+  k stays 1. `IrPairs` keeps the pairs exact: each IR sender sends a frame only after the other has taken a
+  frame at or past the same moment, and only if the other has that moment too, so a frame that either capture
+  queue dropped is left out on both sides.
 - **IMU**: the HID interrupt endpoint is read only while a TCP 8900 client is connected; every report is
   forwarded unchanged.
 - **Dead peers**: a PC that walks out of Wi-Fi Direct range sends no FIN or RST, so a plain `write()` would
@@ -96,7 +98,7 @@ probes the PC's TCP port, because the PC treats any connection as a phone joinin
 | `HostServer` | TCP 8090 control |
 | `Otter` | USB device: claim, XU relay and safety filter, UVC requests, the URB reaper thread |
 | `UsbDesc`, `UvcCapture` | descriptor parser; probe/commit, bulk URBs, frame assembly |
-| `RtspServer`, `IrGate`, `StallGuard` | RTSP sessions and frame header; paired IR decimation; write-stall watchdog |
+| `RtspServer`, `IrGate`, `IrPairs`, `StallGuard` | RTSP sessions and frame header; paired IR decimation; left/right IR pairing; write-stall watchdog |
 | `ImuServer`, `CameraControls` | TCP 8900 and HID reader; properties 2000–2027 → UVC controls |
 | `ScannerModel`, `RleCodec` | per-model settings from `scanners.json`; RLE IR encoder |
 | `P2pGroup` | Wi-Fi Direct group owner |
