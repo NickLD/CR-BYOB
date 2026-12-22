@@ -10,6 +10,11 @@ when tagging. A release build fails if its version has no dated section here.
 
 ## [Unreleased]
 
+### Fixed
+- When the link can't carry both IR streams, the left and right frames of one exposure now go out together or
+  not at all. Before, a frame that one stream's capture queue dropped could still go out on the other stream
+  without its pair.
+
 ## [0.2.25] - 2026-12-20
 
 ### Added
