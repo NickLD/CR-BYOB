@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 final class IrPairs {
     /** Timestamps remembered per side. */
     static final int SEEN_MAX = 64;
-    /** How long a sender waits for the other to reach the same moment before it sends alone. */
+    /** How long a sender waits for the other to reach the same moment before it sends alone and marks the other stalled. */
     static final long PAIR_WAIT_MS = 500;
 
     private static final class Side {
@@ -24,9 +24,15 @@ final class IrPairs {
         /** Timestamps (tsUs) of the frames this side has taken: a ring of the last n, next is where the next goes. */
         final long[] seen = new long[SEEN_MAX];
         int n, next;
+        /**
+         * The other side waited PAIR_WAIT_MS for this one in vain. Not waited for again until it takes a frame, so a
+         * dead camera does not hold the live one to one frame per PAIR_WAIT_MS.
+         */
+        boolean stalled;
 
         void clear() {
             n = next = 0;
+            stalled = false;
         }
 
         void add(long tsUs) {
@@ -67,19 +73,23 @@ final class IrPairs {
     /**
      * Whether side sends the frame taken at tsUs: the other side must have the frame of that moment too. Blocks
      * until the other side has reached the moment, at most PAIR_WAIT_MS. With the other side not streaming, or
-     * stalled, the frame is sent.
+     * stalled, the frame is sent. Taking a frame clears this side's stall.
      */
     synchronized boolean admit(int side, long tsUs, int fps) throws InterruptedException {
         long tol = 1_000_000L / Math.max(fps, 1) / 2;
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PAIR_WAIT_MS);
+        sides[side].stalled = false;
         sides[side].add(tsUs);
         notifyAll();
         Side other = sides[1 - side];
         while (true) {
-            if (!other.active) return true;
+            if (!other.active || other.stalled) return true;
             if (other.n > 0 && other.newest() + tol >= tsUs) return other.has(tsUs, tol);
             long left = deadline - System.nanoTime();
-            if (left <= 0) return true;
+            if (left <= 0) {
+                other.stalled = true;
+                return true;
+            }
             TimeUnit.NANOSECONDS.timedWait(this, left);
         }
     }

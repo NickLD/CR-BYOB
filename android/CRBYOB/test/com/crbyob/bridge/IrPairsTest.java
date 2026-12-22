@@ -127,6 +127,24 @@ public class IrPairsTest {
     }
 
     @Test
+    public void aStalledSideIsNotWaitedForUntilItTakesAFrame() throws Exception {
+        IrPairs pairs = new IrPairs();
+        pairs.join(0);
+        pairs.join(1);
+        assertTrue("the right side never took a frame", pairs.admit(0, ts(0), FPS));
+        long t0 = System.nanoTime();
+        for (int i = 1; i < 6; i++) assertTrue(pairs.admit(0, ts(i), FPS));
+        long waitedMs = (System.nanoTime() - t0) / 1_000_000;
+        assertTrue("waited " + waitedMs + " ms for a stalled side", waitedMs < IrPairs.PAIR_WAIT_MS / 2);
+        // the right side takes a frame again, so the left one waits for it again
+        assertTrue(pairs.admit(1, ts(5), FPS));
+        t0 = System.nanoTime();
+        assertTrue(pairs.admit(0, ts(6), FPS));
+        waitedMs = (System.nanoTime() - t0) / 1_000_000;
+        assertTrue("waited " + waitedMs + " ms", waitedMs >= IrPairs.PAIR_WAIT_MS - 50);
+    }
+
+    @Test
     public void aRestartedSideStartsAfreshAndLeavingEndsTheWait() throws Exception {
         IrPairs pairs = new IrPairs();
         ExecutorService pool = Executors.newFixedThreadPool(1);
