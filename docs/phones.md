@@ -9,6 +9,7 @@ port unless the phone's section names another scanner.
 | [Google Pixel 9a](#google-pixel-9a) | 17 | — | — | — | ✅ | [anonymous report](https://github.com/NickLD/CR-BYOB/issues/69) |
 | [Google Pixel 6](#google-pixel-6) | 17 | — | ✅ | ✅ | — | [@Xalies](https://github.com/Xalies) |
 | [Google Pixel 5](#google-pixel-5) | 14 | ✅ | 🟡 | 🟡 | ⚠️ | [@NickLD](https://github.com/NickLD) |
+| [Samsung Galaxy S20](#samsung-galaxy-s20) | 13 | — | ✅ | — | — | [anonymous report](https://github.com/NickLD/CR-BYOB/issues/79) |
 | [Samsung Galaxy Z Flip 8](#samsung-galaxy-z-flip-8) | 17 | — | ✅ | — | — | [@SelfMadeDiesel](https://github.com/SelfMadeDiesel) |
 | [Samsung Galaxy S24 FE](#samsung-galaxy-s24-fe) | 17 | — | — | — | ✅* | [anonymous report](https://github.com/NickLD/CR-BYOB/issues/30) |
 | [Samsung Galaxy S23 Ultra](#samsung-galaxy-s23-ultra) | 16 | — | — | — | ✅ | [@lihomanovdv](https://github.com/lihomanovdv) |
@@ -77,6 +78,19 @@ Android 14 · Reported by [@NickLD](https://github.com/NickLD)
 **Wi-Fi and Wi-Fi Direct at the same time** severely hinders performance. The two share the phone's radio.
 The app warns when the phone is still on a Wi-Fi network while Wi-Fi Direct runs. Disconnect from that
 network, or use Ethernet.
+
+## Samsung Galaxy S20
+
+Android 13 · Reported by [anonymous report](https://github.com/NickLD/CR-BYOB/issues/79) ([#79](https://github.com/NickLD/CR-BYOB/issues/79))
+
+| Connection | Result |
+|---|---|
+| Ethernet | — Not tested |
+| Wi-Fi | ✅ Preview and a full scan on the `Boost` frame-rate setting: about 20 fps, every frame sent. |
+| Wi-Fi Direct | — Not tested |
+| This phone only (Local Mobile App Scanning) | — Not tested |
+
+From a device report on CR-BYOB 0.2.22 with scanner firmware 1.2.2.
 
 ## Samsung Galaxy Z Flip 8
 
